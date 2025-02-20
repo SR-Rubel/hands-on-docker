@@ -1,0 +1,19 @@
+[tool.poetry]
+name = "any-teacher-backend"
+version = "0.1.0"
+description = ""
+authors = ["SrRubel <rubel162765@gmail.com>"]
+readme = "README.md"
+packages = [{include = "your_project_name"}]  # Replace with your Django app's main package name
+
+[tool.poetry.dependencies]
+python = "3.11.11"
+django = ">=5.1.6,<6.0.0"
+gunicorn = ">=23.0.0,<24.0.0"
+psycopg2-binary = ">=2.9.10,<3.0.0"
+djangorestframework = ">=3.15.2,<4.0.0"
+django-environ = ">=0.12.0,<0.13.0"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
