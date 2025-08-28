@@ -44,7 +44,7 @@ services:
       - "traefik.http.services.app.loadbalancer.server.port=8000"
     networks:
       - traefik-net
-    command: ["poetry", "run", "gunicorn", "--bind", "0.0.0.0:8000", "backend.config.wsgi:application"]
+    command: ["poetry", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000","--reload"]
 
   web:
     build:
@@ -127,7 +127,7 @@ services:
     working_dir: /workspace
     environment:
       - CHOKIDAR_USEPOLLING=true
-    command: ["yarn", "run", "dev", "--host", "--force"]
+    command: ["sh", "-c", "yarn install && yarn run dev -- --host 0.0.0.0"]
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.node.rule=Host(`node.localhost`)"

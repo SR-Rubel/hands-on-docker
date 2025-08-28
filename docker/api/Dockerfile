@@ -1,5 +1,5 @@
 # Base image with Python
-FROM python:3.11-bullseye AS base
+FROM python:3.11-slim-bullseye AS base
 
 WORKDIR /workspace
 
@@ -19,20 +19,14 @@ ARG UID=1000
 ARG GID=1000
 
 # Install system dependencies
-RUN apt-get update && \
-  apt-get -y install --no-install-recommends \
-    locales \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     git \
-    unzip \
-    libpq-dev \
-    build-essential \
-    curl && \
-  locale-gen en_US.UTF-8 && \
-  localedef -f UTF-8 -i en_US en_US.UTF-8 && \
-  groupadd --gid $GID djangouser && \
-  useradd --uid $UID --gid $GID -m djangouser && \
-  chown djangouser:djangouser /workspace && \
-  apt-get clean && rm -rf /var/lib/apt/lists/*
+    build-essential && \
+    groupadd --gid $GID fastapi && \
+    useradd --uid $UID --gid $GID -m fastapi && \
+    chown fastapi:fastapi /workspace && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Poetry
 RUN curl -sSL https://install.python-poetry.org | python3 -
@@ -40,33 +34,32 @@ RUN curl -sSL https://install.python-poetry.org | python3 -
 # Add Poetry to PATH
 ENV PATH="${POETRY_HOME}/bin:${PATH}"
 
-# Set up virtual environment inside project
-RUN poetry config virtualenvs.in-project true
+# Copy dependency files first to leverage Docker cache
+COPY --chown=fastapi:fastapi ./backend/pyproject.toml ./backend/poetry.lock* /workspace/backend/
 
 # Switch to non-root user
-USER djangouser
+USER fastapi
 
-# Copy dependency files for cache efficiency
-COPY --chown=djangouser:djangouser ./backend/pyproject.toml ./backend/poetry.lock /workspace/backend/
-COPY --chown=djangouser:djangouser ./backend /workspace/backend
+WORKDIR /workspace/backend
 
+# Install dependencies without virtual environments
 RUN poetry install --no-root --no-dev
+
+# Copy application code
+COPY --chown=fastapi:fastapi ./backend /workspace/backend
 
 # Development stage
 FROM base AS development
-COPY ./docker/django/django.development.env /workspace/.env
-USER djangouser
+COPY ./docker/api/development.env /workspace/.env
+USER fastapi
 RUN poetry install
 
 # Deployment stage
 FROM base AS deploy
-COPY ./docker/django/django.deploy.env /workspace/.env
-COPY --chown=djangouser:djangouser ./src /workspace
+COPY ./docker/fastapi/fastapi.deploy.env /workspace/.env
+COPY --chown=fastapi:fastapi ./src /workspace
 
-USER djangouser
+USER fastapi
 
-# Install project dependencies
-RUN poetry install --no-dev && \
-  poetry run python manage.py collectstatic --noinput && \
-  poetry run python manage.py migrate && \
-  chown -R djangouser:djangouser /workspace/static /workspace/media
+# Install project dependencies and remove dev dependencies
+RUN poetry install --no-dev
